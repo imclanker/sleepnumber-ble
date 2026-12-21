@@ -16,6 +16,7 @@ from .const import (
     MCR_CMD_PUMP,
     MCR_FUNC_FORCE_IDLE,
     MCR_FUNC_FOUNDATION_OUTLET_READ,
+    MCR_FUNC_FOUNDATION_STATUS,
     MCR_FUNC_INIT,
     MCR_FUNC_OUTLET,
     MCR_FUNC_PRESET,
@@ -32,8 +33,6 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
-
-MCR_FUNC_FOUNDATION_STATUS = 18  # cmd=0x42: live foundation status (15-byte payload)
 
 
 @dataclass
@@ -498,11 +497,24 @@ class SleepNumberBed:
             return False
 
     async def async_set_foundation_position(
-        self, device: BLEDevice | None, side: int, head: int, foot: int
+        self,
+        device: BLEDevice | None,
+        side: int,
+        head: int | None,
+        foot: int | None,
     ) -> bool:
-        """Set foundation head and foot position for one side (0-100)."""
-        head = max(0, min(100, head))
-        foot = max(0, min(100, foot))
+        """Set foundation head and/or foot position for one side (0-100).
+
+        Uses the 12-byte payload format with 0xFF sentinels for axes that
+        should not change. Pass None for an axis to leave it unchanged.
+        """
+        head_bytes = (
+            bytes([max(0, min(100, head)), 0x00]) if head is not None else b"\xff\xff"
+        )
+        foot_bytes = (
+            bytes([max(0, min(100, foot)), 0x00]) if foot is not None else b"\xff\xff"
+        )
+        payload = head_bytes + foot_bytes + b"\xff" * 8
         try:
             await self._send(
                 device,
@@ -512,7 +524,7 @@ class SleepNumberBed:
                     MCR_STATUS_FOUNDATION,
                     MCR_FUNC_SET,
                     side,
-                    bytes([head, 0, foot, 0]),
+                    payload,
                 ),
                 timeout=5.0,
             )

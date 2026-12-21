@@ -20,6 +20,7 @@ MCR_FUNC_READ = 18
 MCR_FUNC_PRESET = 21
 
 MCR_FUNC_FOUNDATION_OUTLET_READ = 20
+MCR_FUNC_FOUNDATION_STATUS = 18  # cmd=0x42: live foundation status (15-byte payload)
 
 # Sides
 SIDE_LEFT = 0
@@ -47,4 +48,4 @@ MCR_FUNC_OUTLET = 19
 # Outlet IDs (byte 9 upper nibble)
 OUTLET_UNDERBED_LIGHT = 3
 
-PLATFORMS = ["binary_sensor", "light", "number", "select", "sensor"]
+PLATFORMS = ["light", "number", "select"]

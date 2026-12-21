@@ -23,6 +23,9 @@ async def async_setup_entry(
         [
             SleepNumberEntity(coordinator, SIDE_LEFT, "Firmness Control Left"),
             SleepNumberEntity(coordinator, SIDE_RIGHT, "Firmness Control Right"),
+            HeadPositionEntity(coordinator, SIDE_LEFT, "Head Position Left"),
+            HeadPositionEntity(coordinator, SIDE_RIGHT, "Head Position Right"),
+            FootPositionEntity(coordinator, "Foot Position"),
         ]
     )
 
@@ -89,15 +92,9 @@ class HeadPositionEntity(SleepNumberBLEEntity, NumberEntity):
         return self.coordinator.data.right_head_position
 
     async def async_set_native_value(self, value: float) -> None:
-        """Set head position (keeps foot at current value)."""
-        foot = 0
-        if self.coordinator.data:
-            if self._side == SIDE_LEFT:
-                foot = self.coordinator.data.left_foot_position
-            else:
-                foot = self.coordinator.data.right_foot_position
+        """Set head position (foot unchanged via 0xFF sentinel)."""
         await self.coordinator.async_set_foundation_position(
-            self._side, int(value), foot
+            self._side, int(value), None
         )
 
 
@@ -124,10 +121,7 @@ class FootPositionEntity(SleepNumberBLEEntity, NumberEntity):
         return self.coordinator.data.left_foot_position
 
     async def async_set_native_value(self, value: float) -> None:
-        """Set foot position (sends to left side, feet are shared)."""
-        head = 0
-        if self.coordinator.data:
-            head = self.coordinator.data.left_head_position
+        """Set foot position (head unchanged via 0xFF sentinel, feet are shared)."""
         await self.coordinator.async_set_foundation_position(
-            SIDE_LEFT, head, int(value)
+            SIDE_LEFT, None, int(value)
         )

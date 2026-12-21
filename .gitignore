@@ -20,6 +20,12 @@
 !.github/**
 !.pre-commit-config.yaml
 
+# Allow tests
+!tests/
+!tests/**
+!pytest.ini
+!requirements_test.txt
+
 # Still ignore compiled files inside allowed dirs
 __pycache__/
 *.pyc

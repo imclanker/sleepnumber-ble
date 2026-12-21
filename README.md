@@ -11,9 +11,9 @@ A Home Assistant custom integration for **local BLE control** of Sleep Number 36
 
 ## Features
 
-- **Firmness Control** - Set sleep number (0-100) independently for each side
+- **Firmness Control** - Set sleep number (5-100) independently for each side
+- **Foundation Position Control** - Adjust head and foot positions (0-100) per side
 - **Foundation Presets** - Activate Flat, Zero G, Snore, Read, Watch TV, and Favorite positions per side
-- **Bed Presence Detection** - Binary sensors indicating occupancy per side (polled every 20 seconds)
 - **Underbed Light** - On/off control
 - **Auto Discovery** - Automatically discovers Sleep Number beds via BLE service
 - **ESPHome BLE Proxy Support** - Works through ESPHome Bluetooth Proxy devices
@@ -46,10 +46,11 @@ A Home Assistant custom integration for **local BLE control** of Sleep Number 36
 | ----------------------- | -------------- | ---------------------------------- |
 | Firmness Control Left   | Number (5-100) | Sleep number for left side         |
 | Firmness Control Right  | Number (5-100) | Sleep number for right side        |
+| Head Position Left      | Number (0-100) | Head angle for left side           |
+| Head Position Right     | Number (0-100) | Head angle for right side          |
+| Foot Position           | Number (0-100) | Foot angle (shared actuator)       |
 | Foundation Preset Left  | Select         | Preset position for left side      |
 | Foundation Preset Right | Select         | Preset position for right side     |
-| Bed Presence Left       | Binary Sensor  | Occupancy detection for left side  |
-| Bed Presence Right      | Binary Sensor  | Occupancy detection for right side |
 | Underbed Light          | Light          | On/off control for underbed light  |
 
 ## Foundation Presets
@@ -66,7 +67,7 @@ A Home Assistant custom integration for **local BLE control** of Sleep Number 36
 ## Known Limitations
 
 - **No push notifications** - The bed is purely request/response. All state must be polled.
-  - Because of this, instant presence detection does _not_ seem feasible (at the moment). Currently, it is polled.
+- **No bed presence detection** - Firmware 0.4.x does not expose occupancy data over BLE. The official app falls back to the cloud API for presence.
 - **Preset state** - The bed doesn't report current preset position via BLE. Selectors are fire-and-forget.
 
 ## Tested Hardware
@@ -86,5 +87,7 @@ For full protocol details, see [PROTOCOL.md](docs/PROTOCOL.md).
 AI was used to assist in inspecting how the Android APK handles BLE pairing and communication as well as creating documentation and troubleshooting steps. Python was heavily influenced by the use of AI as well.
 
 ## License
+
+MIT License — see [LICENSE](LICENSE) for details.
 
 This project is not affiliated with Sleep Number Corporation. Use at your own risk.
