@@ -88,4 +88,6 @@ AI was used to assist in inspecting how the Android APK handles BLE pairing and 
 
 ## License
 
+MIT License — see [LICENSE](LICENSE) for details.
+
 This project is not affiliated with Sleep Number Corporation. Use at your own risk.
