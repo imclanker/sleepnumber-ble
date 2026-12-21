@@ -154,9 +154,9 @@ class SleepNumberBLECoordinator(DataUpdateCoordinator[BedStatus]):
                 raise UpdateFailed("Failed to set underbed light")
 
     async def async_set_foundation_position(
-        self, side: int, head: int, foot: int
+        self, side: int, head: int | None, foot: int | None
     ) -> None:
-        """Set foundation position and refresh."""
+        """Set foundation position and refresh. Pass None to leave an axis unchanged."""
         async with self._ble_lock:
             self._require_device()
             device = self._get_device()

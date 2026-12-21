@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 from homeassistant.data_entry_flow import FlowResult
@@ -68,9 +69,9 @@ class SleepNumberBLEConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
         return self.async_show_form(
             step_id="user",
-            data_schema=config_entries.vol.Schema(
+            data_schema=vol.Schema(
                 {
-                    config_entries.vol.Required("address"): str,
+                    vol.Required("address"): str,
                 }
             ),
         )
