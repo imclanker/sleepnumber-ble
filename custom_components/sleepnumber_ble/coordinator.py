@@ -255,6 +255,17 @@ class SleepNumberBLECoordinator(DataUpdateCoordinator[BedStatus]):
             _LOGGER.info("=== End diagnostics ===")
             return results
 
+    async def async_monitor_presence(
+        self, duration_seconds: int = 300, interval_seconds: float = 5.0
+    ) -> list[dict[str, str]]:
+        """Continuously monitor presence functions for changes over time."""
+        async with self._ble_lock:
+            self._require_device()
+            device = self._get_device()
+            return await self.bed.async_monitor_presence(
+                device, duration_seconds, interval_seconds
+            )
+
     async def async_set_sleep_number(self, side: int, value: int) -> None:
         """Set sleep number, update optimistically, and start fast polling."""
         async with self._ble_lock:

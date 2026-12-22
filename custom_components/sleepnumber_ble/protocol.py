@@ -38,6 +38,16 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
+# Functions monitored by async_monitor_presence: (name, cmd, status, func, side, payload)
+_MONITOR_FUNCS: list[tuple[str, int, int, int, int, bytes]] = [
+    ("func24_s0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 24, 0, b""),
+    ("func24_s1", MCR_CMD_PUMP, MCR_STATUS_PUMP, 24, 1, b""),
+    ("func25_s0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 25, 0, b""),
+    ("func25_s1", MCR_CMD_PUMP, MCR_STATUS_PUMP, 25, 1, b""),
+    ("func97_s2", MCR_CMD_PUMP, MCR_STATUS_PUMP, 97, 2, bytes([0, 0])),
+    ("func26_s0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 26, 0, b""),
+]
+
 
 @dataclass
 class BedStatus:
@@ -753,3 +763,92 @@ class SleepNumberBed:
                 _LOGGER.warning("Diagnostic %s failed: %s", name, e)
 
         return results
+
+    async def async_monitor_presence(
+        self,
+        device: BLEDevice | None,
+        duration_seconds: int = 300,
+        interval_seconds: float = 5.0,
+    ) -> list[dict[str, str]]:
+        """Continuously monitor presence-related functions for changes.
+
+        Polls func=24, 25, 97, and 26 at regular intervals for the specified
+        duration. Logs every reading with a timestamp and highlights any
+        changes from the previous reading. Useful for detecting delayed
+        presence reporting (e.g., firmware settles before updating flags).
+
+        Args:
+            device: BLE device to connect to
+            duration_seconds: How long to monitor (default 300 = 5 min)
+            interval_seconds: Time between polls (default 5.0)
+
+        Returns:
+            List of readings, each a dict with timestamp and function results.
+        """
+        readings: list[dict[str, str]] = []
+        previous: dict[str, str] = {}
+        loop = asyncio.get_event_loop()
+        start = loop.time()
+        iteration = 0
+
+        _LOGGER.info(
+            "=== Starting presence monitor: %ds duration, %.1fs interval ===",
+            duration_seconds,
+            interval_seconds,
+        )
+
+        while (loop.time() - start) < duration_seconds:
+            iteration += 1
+            elapsed = int(loop.time() - start)
+            reading = await self._poll_monitor_funcs(device)
+            reading["t"] = f"{elapsed}s"
+            reading["iteration"] = str(iteration)
+
+            for name, hex_str in reading.items():
+                if name in ("t", "iteration"):
+                    continue
+                if name in previous and previous[name] != hex_str:
+                    _LOGGER.warning(
+                        ">>> CHANGE [t=%ds] %s: %s → %s",
+                        elapsed,
+                        name,
+                        previous[name],
+                        hex_str,
+                    )
+                previous[name] = hex_str
+
+            readings.append(reading)
+            _LOGGER.info(
+                "Monitor [t=%ds #%d]: %s",
+                elapsed,
+                iteration,
+                " ".join(
+                    f"{k}={v}"
+                    for k, v in reading.items()
+                    if k not in ("t", "iteration")
+                ),
+            )
+
+            await asyncio.sleep(interval_seconds)
+
+        _LOGGER.info("=== Presence monitor complete: %d iterations ===", iteration)
+        return readings
+
+    async def _poll_monitor_funcs(self, device: BLEDevice | None) -> dict[str, str]:
+        """Poll all monitor functions once and return results as hex strings."""
+        result: dict[str, str] = {}
+        for name, cmd, status, func, side, payload in _MONITOR_FUNCS:
+            try:
+                response = await self._send(
+                    device,
+                    _build_mcr(cmd, self._bed_addr, status, func, side, payload),
+                    timeout=2.0,
+                )
+                result[name] = (
+                    " | ".join(r.hex(" ") for r in response)
+                    if response
+                    else "(no response)"
+                )
+            except Exception as e:  # pylint: disable=broad-except
+                result[name] = f"ERROR: {e}"
+        return result
