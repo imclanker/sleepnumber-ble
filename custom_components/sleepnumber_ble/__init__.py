@@ -34,15 +34,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async def handle_run_diagnostics(call: ServiceCall) -> None:
         """Run presence diagnostics and log results."""
         coord: SleepNumberBLECoordinator = entry.runtime_data
-        async with coord._ble_lock:
-            coord._require_device()
-            device = coord._get_device()
-            _LOGGER.info("=== Starting presence diagnostics for %s ===", address)
-            results = await coord.bed.async_run_presence_diagnostics(device)
-            _LOGGER.info("=== Diagnostic results for %s ===", address)
-            for name, responses in results.items():
-                _LOGGER.info("  %s: %s", name, responses)
-            _LOGGER.info("=== End diagnostics ===")
+        await coord.async_run_diagnostics()
 
     hass.services.async_register(
         DOMAIN, SERVICE_RUN_DIAGNOSTICS, handle_run_diagnostics
