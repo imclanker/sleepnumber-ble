@@ -51,6 +51,17 @@ MCR_FUNC_OUTLET = 19
 # Outlet IDs (byte 9 upper nibble)
 OUTLET_UNDERBED_LIGHT = 3
 
+# Node discovery (cmd=0x72)
+MCR_CMD_NODE = 0x72
+MCR_STATUS_NODE = 0x72
+MCR_FUNC_NODE_LIST = 18
+
+# MCR node types (from node list response)
+NODE_DEVICE_MGMT = 0x71
+NODE_PUMP = 0x01
+NODE_FOUNDATION = 0x41
+NODE_UNKNOWN_51 = 0x51
+
 # Presence detection (experimental — uses auto-light proxy)
 # When auto-light is enabled in the SleepIQ app, the underbed light
 # turns on at brightness 10 when occupied, off (brightness 0) when empty.

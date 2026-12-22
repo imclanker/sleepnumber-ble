@@ -19,15 +19,19 @@ async def async_setup_entry(
 ) -> None:
     """Set up number entities."""
     coordinator: SleepNumberBLECoordinator = entry.runtime_data
-    async_add_entities(
-        [
-            SleepNumberEntity(coordinator, SIDE_LEFT, "Firmness Control Left"),
-            SleepNumberEntity(coordinator, SIDE_RIGHT, "Firmness Control Right"),
-            HeadPositionEntity(coordinator, SIDE_LEFT, "Head Position Left"),
-            HeadPositionEntity(coordinator, SIDE_RIGHT, "Head Position Right"),
-            FootPositionEntity(coordinator, "Foot Position"),
-        ]
-    )
+    entities: list[SleepNumberEntity | HeadPositionEntity | FootPositionEntity] = [
+        SleepNumberEntity(coordinator, SIDE_LEFT, "Firmness Control Left"),
+        SleepNumberEntity(coordinator, SIDE_RIGHT, "Firmness Control Right"),
+    ]
+    if coordinator.has_foundation:
+        entities.extend(
+            [
+                HeadPositionEntity(coordinator, SIDE_LEFT, "Head Position Left"),
+                HeadPositionEntity(coordinator, SIDE_RIGHT, "Head Position Right"),
+                FootPositionEntity(coordinator, "Foot Position"),
+            ]
+        )
+    async_add_entities(entities)
 
 
 class SleepNumberEntity(SleepNumberBLEEntity, NumberEntity):

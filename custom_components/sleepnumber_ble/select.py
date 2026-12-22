@@ -19,6 +19,8 @@ async def async_setup_entry(
 ) -> None:
     """Set up select entities."""
     coordinator: SleepNumberBLECoordinator = entry.runtime_data
+    if not coordinator.has_foundation:
+        return
     async_add_entities(
         [
             FoundationPresetSelect(coordinator, SIDE_LEFT, "Foundation Preset Left"),

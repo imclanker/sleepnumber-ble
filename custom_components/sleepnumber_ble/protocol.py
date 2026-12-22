@@ -13,20 +13,24 @@ from bleak_retry_connector import establish_connection
 
 from .const import (
     MCR_CMD_FOUNDATION,
+    MCR_CMD_NODE,
     MCR_CMD_PUMP,
     MCR_FUNC_FORCE_IDLE,
     MCR_FUNC_FOUNDATION_OUTLET_READ,
     MCR_FUNC_FOUNDATION_STATUS,
     MCR_FUNC_INIT,
+    MCR_FUNC_NODE_LIST,
     MCR_FUNC_OUTLET,
     MCR_FUNC_PRESET,
     MCR_FUNC_READ,
     MCR_FUNC_SET,
     MCR_RX_UUID,
     MCR_STATUS_FOUNDATION,
+    MCR_STATUS_NODE,
     MCR_STATUS_PUMP,
     MCR_SYNC,
     MCR_TX_UUID,
+    NODE_FOUNDATION,
     OUTLET_UNDERBED_LIGHT,
     SIDE_LEFT,
     SIDE_RIGHT,
@@ -175,6 +179,7 @@ class SleepNumberBed:
         self._notifications: list[bytes] = []
         self._notify_event: asyncio.Event = asyncio.Event()
         self._client: BleakClient | None = None
+        self._node_list: list[int] | None = None
 
     @property
     def bed_address(self) -> int:
@@ -185,6 +190,27 @@ class SleepNumberBed:
     def is_connected(self) -> bool:
         """Return True if we have a live BLE connection."""
         return self._client is not None and self._client.is_connected
+
+    @property
+    def node_list(self) -> list[int] | None:
+        """Return the detected MCR node list, or None if not yet read."""
+        return self._node_list
+
+    @property
+    def has_foundation(self) -> bool:
+        """Return True if the bed has a foundation node (adjustable base)."""
+        if self._node_list is None:
+            return True  # Assume capable until proven otherwise
+        return NODE_FOUNDATION in self._node_list
+
+    @property
+    def has_underbed_light(self) -> bool:
+        """Return True if the bed likely has an underbed light.
+
+        The underbed light is controlled via foundation commands (cmd=0x42),
+        so it requires a foundation node.
+        """
+        return self.has_foundation
 
     def _notification_handler(self, _sender: int, data: bytearray) -> None:
         """Handle BLE notifications."""
@@ -255,6 +281,10 @@ class SleepNumberBed:
             if not result:
                 _LOGGER.warning("Init handshake failed")
                 raise BleakError("Init handshake failed")
+
+            # Read node list on first connection to detect hardware capabilities
+            if self._node_list is None:
+                await self._read_node_list(client)
         except Exception:
             # Clean up the connection on any failure during setup.
             try:
@@ -265,6 +295,44 @@ class SleepNumberBed:
 
         self._client = client
         return client
+
+    async def _read_node_list(self, client: BleakClient) -> None:
+        """Read the MCR node list to detect hardware capabilities.
+
+        Sent once on first connection. The response payload contains node
+        type bytes (e.g., 0x01=pump, 0x41=foundation). Failures are
+        non-fatal — capabilities default to assumed-present.
+        """
+        try:
+            result = await self._send_raw(
+                client,
+                _build_mcr(
+                    MCR_CMD_NODE,
+                    self._bed_addr,
+                    MCR_STATUS_NODE,
+                    MCR_FUNC_NODE_LIST,
+                    0,
+                ),
+                timeout=3.0,
+            )
+            for data in result:
+                if (
+                    len(data) >= 13
+                    and data[0] == 0x16
+                    and data[1] == 0x16
+                    and (data[10] & 0x7F) == MCR_FUNC_NODE_LIST
+                ):
+                    payload_len = data[11] & 0x0F
+                    if payload_len > 0 and len(data) >= 12 + payload_len:
+                        self._node_list = list(data[12 : 12 + payload_len])
+                        _LOGGER.info(
+                            "Node list: %s",
+                            [hex(n) for n in self._node_list],
+                        )
+                        return
+            _LOGGER.debug("Node list read returned no valid response")
+        except Exception:  # pylint: disable=broad-except
+            _LOGGER.debug("Failed to read node list", exc_info=True)
 
     async def async_disconnect(self) -> None:
         """Disconnect from the bed."""
