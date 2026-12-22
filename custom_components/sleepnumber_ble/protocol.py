@@ -38,16 +38,6 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-# Functions monitored by async_monitor_presence: (name, cmd, status, func, side, payload)
-_MONITOR_FUNCS: list[tuple[str, int, int, int, int, bytes]] = [
-    ("func24_s0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 24, 0, b""),
-    ("func24_s1", MCR_CMD_PUMP, MCR_STATUS_PUMP, 24, 1, b""),
-    ("func25_s0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 25, 0, b""),
-    ("func25_s1", MCR_CMD_PUMP, MCR_STATUS_PUMP, 25, 1, b""),
-    ("func97_s2", MCR_CMD_PUMP, MCR_STATUS_PUMP, 97, 2, bytes([0, 0])),
-    ("func26_s0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 26, 0, b""),
-]
-
 
 @dataclass
 class BedStatus:
@@ -59,7 +49,6 @@ class BedStatus:
     right_pumping: bool = False
     # Underbed light
     underbed_light_on: bool | None = None
-    underbed_light_brightness: int | None = None
     # Foundation positions (0-100). Read via cmd=0x42 func=18 byte indices 2/4/6/8.
     # Side mapping (rH/rF/lH/lF) is a best-guess hypothesis from a single Android
     # BT HCI capture and may be wrong — verify with diverse position captures.
@@ -492,57 +481,12 @@ class SleepNumberBed:
                     and (data[11] & 0x0F) >= 1
                 ):
                     status.underbed_light_on = data[12] != 0
-                    if len(data) >= 14:
-                        status.underbed_light_brightness = data[13]
-                    _LOGGER.debug(
-                        "Underbed light: on=%s brightness=%s",
-                        status.underbed_light_on,
-                        status.underbed_light_brightness,
-                    )
+                    _LOGGER.debug("Underbed light: %s", status.underbed_light_on)
                     break
 
             return status
         except Exception:  # pylint: disable=broad-except
             _LOGGER.exception("Error communicating with bed at %s", self._address)
-            return None
-
-    async def async_read_underbed_light(
-        self, device: BLEDevice | None
-    ) -> tuple[bool, int] | None:
-        """Read underbed light state and brightness via func=20, side=3.
-
-        Returns (is_on, brightness) or None on failure.
-        Used by the experimental presence detection (auto-light proxy).
-        """
-        try:
-            result = await self._send(
-                device,
-                _build_mcr(
-                    MCR_CMD_FOUNDATION,
-                    self._bed_addr,
-                    MCR_STATUS_FOUNDATION,
-                    MCR_FUNC_FOUNDATION_OUTLET_READ,
-                    OUTLET_UNDERBED_LIGHT,
-                ),
-                timeout=3.0,
-            )
-            for data in result:
-                if (
-                    len(data) >= 14
-                    and data[0] == 0x16
-                    and data[1] == 0x16
-                    and (data[10] & 0x7F) == MCR_FUNC_FOUNDATION_OUTLET_READ
-                    and (data[11] & 0x0F) >= 2
-                ):
-                    is_on = data[12] != 0
-                    brightness = data[13]
-                    _LOGGER.debug(
-                        "Presence poll: light on=%s brightness=%d", is_on, brightness
-                    )
-                    return (is_on, brightness)
-            return None
-        except Exception:  # pylint: disable=broad-except
-            _LOGGER.debug("Error reading underbed light for presence", exc_info=True)
             return None
 
     async def async_force_idle(self, device: BLEDevice | None) -> bool:
@@ -686,169 +630,3 @@ class SleepNumberBed:
         except Exception:  # pylint: disable=broad-except
             _LOGGER.exception("Error setting foundation position")
             return False
-
-    async def async_run_presence_diagnostics(
-        self, device: BLEDevice | None
-    ) -> dict[str, list[str]]:
-        """Run diagnostics on presence-related function codes.
-
-        Tests various MCR function codes that might contain occupancy data
-        and returns the raw hex responses for analysis. Useful for determining
-        whether native BLE presence detection is available on a specific
-        bed model / firmware version.
-
-        Returns a dict mapping test name to list of raw hex response strings.
-        """
-        results: dict[str, list[str]] = {}
-
-        tests = [
-            # (name, cmd, status, func, side, payload)
-            ("pump_func24_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 24, 0, b""),
-            ("pump_func24_side1", MCR_CMD_PUMP, MCR_STATUS_PUMP, 24, 1, b""),
-            ("pump_func25_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 25, 0, b""),
-            ("pump_func25_side1", MCR_CMD_PUMP, MCR_STATUS_PUMP, 25, 1, b""),
-            ("pump_func97_side2", MCR_CMD_PUMP, MCR_STATUS_PUMP, 97, 2, bytes([0, 0])),
-            ("pump_func97_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 97, 0, bytes([0, 0])),
-            ("pump_func26_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 26, 0, b""),
-            ("pump_func34_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 34, 0, b""),
-            ("pump_func3_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 3, 0, b""),
-            ("pump_func5_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 5, 0, b""),
-            ("pump_func22_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 22, 0, b""),
-            ("pump_func20_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 20, 0, b""),
-            ("pump_func20_side1", MCR_CMD_PUMP, MCR_STATUS_PUMP, 20, 1, b""),
-            ("pump_func39_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 39, 0, b""),
-            (
-                "foundation_func37",
-                MCR_CMD_FOUNDATION,
-                MCR_STATUS_FOUNDATION,
-                37,
-                0,
-                b"",
-            ),
-            (
-                "foundation_func40_side0",
-                MCR_CMD_FOUNDATION,
-                MCR_STATUS_FOUNDATION,
-                40,
-                0,
-                b"",
-            ),
-            (
-                "foundation_func42_side0",
-                MCR_CMD_FOUNDATION,
-                MCR_STATUS_FOUNDATION,
-                42,
-                0,
-                b"",
-            ),
-            ("node_func18", 0x72, 0x72, 18, 0, b""),
-        ]
-
-        for name, cmd, status, func, side, payload in tests:
-            try:
-                response = await self._send(
-                    device,
-                    _build_mcr(cmd, self._bed_addr, status, func, side, payload),
-                    timeout=3.0,
-                )
-                results[name] = [r.hex(" ") for r in response]
-                _LOGGER.info(
-                    "Diagnostic %s: %d response(s): %s",
-                    name,
-                    len(response),
-                    results[name],
-                )
-            except Exception as e:  # pylint: disable=broad-except
-                results[name] = [f"ERROR: {e}"]
-                _LOGGER.warning("Diagnostic %s failed: %s", name, e)
-
-        return results
-
-    async def async_monitor_presence(
-        self,
-        device: BLEDevice | None,
-        duration_seconds: int = 300,
-        interval_seconds: float = 5.0,
-    ) -> list[dict[str, str]]:
-        """Continuously monitor presence-related functions for changes.
-
-        Polls func=24, 25, 97, and 26 at regular intervals for the specified
-        duration. Logs every reading with a timestamp and highlights any
-        changes from the previous reading. Useful for detecting delayed
-        presence reporting (e.g., firmware settles before updating flags).
-
-        Args:
-            device: BLE device to connect to
-            duration_seconds: How long to monitor (default 300 = 5 min)
-            interval_seconds: Time between polls (default 5.0)
-
-        Returns:
-            List of readings, each a dict with timestamp and function results.
-        """
-        readings: list[dict[str, str]] = []
-        previous: dict[str, str] = {}
-        loop = asyncio.get_event_loop()
-        start = loop.time()
-        iteration = 0
-
-        _LOGGER.info(
-            "=== Starting presence monitor: %ds duration, %.1fs interval ===",
-            duration_seconds,
-            interval_seconds,
-        )
-
-        while (loop.time() - start) < duration_seconds:
-            iteration += 1
-            elapsed = int(loop.time() - start)
-            reading = await self._poll_monitor_funcs(device)
-            reading["t"] = f"{elapsed}s"
-            reading["iteration"] = str(iteration)
-
-            for name, hex_str in reading.items():
-                if name in ("t", "iteration"):
-                    continue
-                if name in previous and previous[name] != hex_str:
-                    _LOGGER.warning(
-                        ">>> CHANGE [t=%ds] %s: %s → %s",
-                        elapsed,
-                        name,
-                        previous[name],
-                        hex_str,
-                    )
-                previous[name] = hex_str
-
-            readings.append(reading)
-            _LOGGER.info(
-                "Monitor [t=%ds #%d]: %s",
-                elapsed,
-                iteration,
-                " ".join(
-                    f"{k}={v}"
-                    for k, v in reading.items()
-                    if k not in ("t", "iteration")
-                ),
-            )
-
-            await asyncio.sleep(interval_seconds)
-
-        _LOGGER.info("=== Presence monitor complete: %d iterations ===", iteration)
-        return readings
-
-    async def _poll_monitor_funcs(self, device: BLEDevice | None) -> dict[str, str]:
-        """Poll all monitor functions once and return results as hex strings."""
-        result: dict[str, str] = {}
-        for name, cmd, status, func, side, payload in _MONITOR_FUNCS:
-            try:
-                response = await self._send(
-                    device,
-                    _build_mcr(cmd, self._bed_addr, status, func, side, payload),
-                    timeout=2.0,
-                )
-                result[name] = (
-                    " | ".join(r.hex(" ") for r in response)
-                    if response
-                    else "(no response)"
-                )
-            except Exception as e:  # pylint: disable=broad-except
-                result[name] = f"ERROR: {e}"
-        return result

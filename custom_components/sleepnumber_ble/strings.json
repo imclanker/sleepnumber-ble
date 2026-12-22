@@ -4,32 +4,18 @@
     "step": {
       "confirm": {
         "title": "Sleep Number BLE",
-        "description": "Found Sleep Number bed: {name}. Do you want to set it up?",
-        "data": {
-          "presence_detection": "Enable experimental presence detection (requires auto-light enabled in SleepIQ app)"
-        }
+        "description": "Found Sleep Number bed: {name}. Do you want to set it up?"
       },
       "user": {
         "title": "Sleep Number BLE",
         "description": "Enter the BLE MAC address of your Sleep Number bed.",
         "data": {
-          "address": "MAC Address",
-          "presence_detection": "Enable experimental presence detection (requires auto-light enabled in SleepIQ app)"
+          "address": "MAC Address"
         }
       }
     },
     "abort": {
       "already_configured": "This bed is already configured."
-    }
-  },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Sleep Number BLE Options",
-        "data": {
-          "presence_detection": "Enable experimental presence detection (requires auto-light enabled in SleepIQ app)"
-        }
-      }
     }
   }
 }

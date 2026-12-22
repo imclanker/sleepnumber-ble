@@ -1,6 +1,6 @@
 # Sleep Number BLE
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=JonGilmore&repository=sleepnumber-ble&category=Integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=imclanker&repository=sleepnumber-ble&category=Integration)
 
 A Home Assistant custom integration for **local BLE control** of Sleep Number 360 beds. No cloud connection required - communicates directly with the bed's BAM module over Bluetooth Low Energy.
 
@@ -15,9 +15,9 @@ A Home Assistant custom integration for **local BLE control** of Sleep Number 36
 - **Foundation Position Control** - Adjust head and foot positions (0-100) per side
 - **Foundation Presets** - Activate Flat, Zero G, Snore, Read, Watch TV, and Favorite positions per side
 - **Underbed Light** - On/off control
-- **Experimental Presence Detection** - Bed occupancy sensor via auto-light proxy (opt-in, see below)
 - **Auto Discovery** - Automatically discovers Sleep Number beds via BLE service
 - **ESPHome BLE Proxy Support** - Works through ESPHome Bluetooth Proxy devices
+- **Hardware Detection** - Automatically detects bed capabilities and only creates supported entities
 
 ## Installation
 
@@ -53,7 +53,9 @@ A Home Assistant custom integration for **local BLE control** of Sleep Number 36
 | Foundation Preset Left  | Select         | Preset position for left side      |
 | Foundation Preset Right | Select         | Preset position for right side     |
 | Underbed Light          | Light          | On/off control for underbed light  |
-| Bed Occupied            | Binary Sensor  | Experimental occupancy detection   |
+
+> [!NOTE]
+> Foundation and light entities are only created when the bed's hardware supports them. Pump-only beds (e.g., 360SIQ01D) will only show firmness controls.
 
 ## Foundation Presets
 
@@ -69,35 +71,8 @@ A Home Assistant custom integration for **local BLE control** of Sleep Number 36
 ## Known Limitations
 
 - **No push notifications** - The bed is purely request/response. All state must be polled.
-- **No native bed presence detection** - Firmware 0.4.x does not expose occupancy data over BLE. The official app falls back to the cloud API for presence.
+- **No bed presence detection** - Presence/occupancy data is not exposed over BLE. The official app sources presence from the Sleep Number cloud API.
 - **Preset state** - The bed doesn't report current preset position via BLE. Selectors are fire-and-forget.
-
-## Experimental: Presence Detection via Auto-Light Proxy
-
-> [!WARNING]
-> This is an experimental feature and may produce false readings.
-
-Firmware 0.4.x does not expose occupancy data directly over BLE. However, when **auto-light** is enabled in the SleepIQ app, the underbed light turns on at brightness 10 when the bed is occupied and off when empty. This integration can use that as a proxy for presence detection.
-
-### How to enable
-
-1. Enable **auto-light** in the SleepIQ app on your phone
-2. In Home Assistant, go to the Sleep Number BLE integration → **Configure** → enable **Experimental presence detection**
-3. A `Bed Occupied` binary sensor will appear
-
-### How it works
-
-- Polls the underbed light state (func=20, side=3) every 20 seconds
-- Light on at brightness=10 → occupied (immediate)
-- Light off → empty (requires 3 consecutive reads to avoid false positives)
-- Light on at other brightness → manual toggle, ignored
-
-### Caveats
-
-- **Requires auto-light enabled** in the SleepIQ app — without it, the sensor won't work
-- **Manual light toggles** can cause false readings (mitigated by debouncing)
-- **Single sensor only** — the underbed light is shared, so per-side presence is not possible
-- **20-second poll interval** — presence changes may take up to 20-60 seconds to reflect
 
 ## Tested Hardware
 
