@@ -51,14 +51,14 @@ class SleepNumberBLECoordinator(DataUpdateCoordinator[BedStatus]):
 
         # Experimental presence detection via auto-light proxy
         self._presence_enabled = presence_detection
-        self._presence_state: bool | None = None
+        self._presence_state: bool = False
         self._presence_pending_state: bool | None = None
         self._presence_debounce_count = 0
         self._presence_poll_cancel = None
 
     @property
-    def presence_state(self) -> bool | None:
-        """Return the current presence state (True=occupied, False=empty, None=unknown)."""
+    def presence_state(self) -> bool:
+        """Return the current presence state (True=occupied, False=empty)."""
         return self._presence_state
 
     @property

@@ -51,11 +51,6 @@ class BedOccupancySensor(SleepNumberBLEEntity, BinarySensorEntity):
         self._attr_unique_id = f"{coordinator.address}_occupancy"
 
     @property
-    def is_on(self) -> bool | None:
+    def is_on(self) -> bool:
         """Return true if the bed is occupied."""
         return self.coordinator.presence_state
-
-    @property
-    def available(self) -> bool:
-        """Return if the sensor is available."""
-        return super().available and self.coordinator.presence_state is not None

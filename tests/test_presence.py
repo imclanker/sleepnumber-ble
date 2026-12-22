@@ -24,8 +24,8 @@ def coordinator() -> SleepNumberBLECoordinator:
 
 
 def test_presence_initial_state(coordinator: SleepNumberBLECoordinator) -> None:
-    """Test that presence state starts as None (unknown)."""
-    assert coordinator.presence_state is None
+    """Test that presence state starts as False (empty)."""
+    assert coordinator.presence_state is False
     assert coordinator.presence_enabled is True
 
 
@@ -34,7 +34,7 @@ def test_presence_disabled_by_default() -> None:
     hass = MagicMock()
     coord = SleepNumberBLECoordinator(hass, "AA:BB:CC:DD:EE:FF")
     assert coord.presence_enabled is False
-    assert coord.presence_state is None
+    assert coord.presence_state is False
 
 
 def test_auto_light_on_immediate_occupied(
@@ -128,8 +128,8 @@ def test_occupied_to_empty_to_occupied_cycle(
     coordinator: SleepNumberBLECoordinator,
 ) -> None:
     """Test a full occupancy cycle."""
-    # Initially unknown
-    assert coordinator.presence_state is None
+    # Initially empty
+    assert coordinator.presence_state is False
 
     # Someone gets in bed — auto-light turns on
     coordinator._process_presence_reading(True, PRESENCE_AUTO_LIGHT_BRIGHTNESS)
