@@ -45,6 +45,7 @@ class BedStatus:
     right_pumping: bool = False
     # Underbed light
     underbed_light_on: bool | None = None
+    underbed_light_brightness: int | None = None
     # Foundation positions (0-100). Read via cmd=0x42 func=18 byte indices 2/4/6/8.
     # Side mapping (rH/rF/lH/lF) is a best-guess hypothesis from a single Android
     # BT HCI capture and may be wrong — verify with diverse position captures.
@@ -383,12 +384,57 @@ class SleepNumberBed:
                     and (data[11] & 0x0F) >= 1
                 ):
                     status.underbed_light_on = data[12] != 0
-                    _LOGGER.debug("Underbed light: %s", status.underbed_light_on)
+                    if len(data) >= 14:
+                        status.underbed_light_brightness = data[13]
+                    _LOGGER.debug(
+                        "Underbed light: on=%s brightness=%s",
+                        status.underbed_light_on,
+                        status.underbed_light_brightness,
+                    )
                     break
 
             return status
         except Exception:  # pylint: disable=broad-except
             _LOGGER.exception("Error communicating with bed at %s", self._address)
+            return None
+
+    async def async_read_underbed_light(
+        self, device: BLEDevice | None
+    ) -> tuple[bool, int] | None:
+        """Read underbed light state and brightness via func=20, side=3.
+
+        Returns (is_on, brightness) or None on failure.
+        Used by the experimental presence detection (auto-light proxy).
+        """
+        try:
+            result = await self._send(
+                device,
+                _build_mcr(
+                    MCR_CMD_FOUNDATION,
+                    self._bed_addr,
+                    MCR_STATUS_FOUNDATION,
+                    MCR_FUNC_FOUNDATION_OUTLET_READ,
+                    OUTLET_UNDERBED_LIGHT,
+                ),
+                timeout=3.0,
+            )
+            for data in result:
+                if (
+                    len(data) >= 14
+                    and data[0] == 0x16
+                    and data[1] == 0x16
+                    and (data[10] & 0x7F) == MCR_FUNC_FOUNDATION_OUTLET_READ
+                    and (data[11] & 0x0F) >= 2
+                ):
+                    is_on = data[12] != 0
+                    brightness = data[13]
+                    _LOGGER.debug(
+                        "Presence poll: light on=%s brightness=%d", is_on, brightness
+                    )
+                    return (is_on, brightness)
+            return None
+        except Exception:  # pylint: disable=broad-except
+            _LOGGER.debug("Error reading underbed light for presence", exc_info=True)
             return None
 
     async def async_force_idle(self, device: BLEDevice | None) -> bool:
