@@ -2,6 +2,9 @@
 
 DOMAIN = "sleepnumber_ble"
 
+# Config keys
+CONF_PRESENCE_DETECTION = "presence_detection"
+
 # BLE UUIDs
 SERVICE_UUID = "ffffd1fd-388d-938b-344a-939d1f6efee0"
 MCR_TX_UUID = "ffffd1fd-388d-938b-344a-939d1f6efee1"  # Notify (bed → us)
@@ -48,4 +51,11 @@ MCR_FUNC_OUTLET = 19
 # Outlet IDs (byte 9 upper nibble)
 OUTLET_UNDERBED_LIGHT = 3
 
-PLATFORMS = ["light", "number", "select"]
+# Presence detection (experimental — uses auto-light proxy)
+# When auto-light is enabled in the SleepIQ app, the underbed light
+# turns on at brightness 10 when occupied, off (brightness 0) when empty.
+PRESENCE_POLL_INTERVAL = 20  # seconds
+PRESENCE_AUTO_LIGHT_BRIGHTNESS = 10  # brightness value used by auto-light
+PRESENCE_DEBOUNCE_COUNT = 3  # consecutive reads required to change state
+
+PLATFORMS = ["binary_sensor", "light", "number", "select"]

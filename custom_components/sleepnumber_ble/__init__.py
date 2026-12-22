@@ -6,7 +6,7 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import PLATFORMS
+from .const import CONF_PRESENCE_DETECTION, PLATFORMS
 from .coordinator import SleepNumberBLECoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -15,18 +15,26 @@ _LOGGER = logging.getLogger(__name__)
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Sleep Number BLE from a config entry."""
     address = entry.data["address"]
-    coordinator = SleepNumberBLECoordinator(hass, address)
+    presence_detection = entry.data.get(CONF_PRESENCE_DETECTION, False)
+    coordinator = SleepNumberBLECoordinator(
+        hass, address, presence_detection=presence_detection
+    )
 
     await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    if presence_detection:
+        coordinator.start_presence_polling()
+
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     coordinator: SleepNumberBLECoordinator = entry.runtime_data
+    coordinator.stop_presence_polling()
     await coordinator.bed.async_disconnect()
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
