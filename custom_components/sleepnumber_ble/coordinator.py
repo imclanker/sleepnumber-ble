@@ -228,6 +228,23 @@ class SleepNumberBLECoordinator(DataUpdateCoordinator[BedStatus]):
 
             return status
 
+    async def async_run_diagnostics(self) -> dict[str, list[str]]:
+        """Run presence diagnostics and return raw responses.
+
+        Tests various MCR function codes that might contain occupancy data.
+        Results are logged and returned as a dict of test name to hex responses.
+        """
+        async with self._ble_lock:
+            self._require_device()
+            device = self._get_device()
+            _LOGGER.info("=== Starting presence diagnostics for %s ===", self.address)
+            results = await self.bed.async_run_presence_diagnostics(device)
+            _LOGGER.info("=== Diagnostic results for %s ===", self.address)
+            for name, responses in results.items():
+                _LOGGER.info("  %s: %s", name, responses)
+            _LOGGER.info("=== End diagnostics ===")
+            return results
+
     async def async_set_sleep_number(self, side: int, value: int) -> None:
         """Set sleep number, update optimistically, and start fast polling."""
         async with self._ble_lock:
