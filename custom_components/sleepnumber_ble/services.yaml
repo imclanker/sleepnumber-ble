@@ -1,0 +1,8 @@
+run_diagnostics:
+  name: Run Diagnostics
+  description: >-
+    Tests presence-related MCR function codes on the bed and logs raw
+    responses. Useful for determining whether native BLE presence detection
+    is available on your bed model and firmware. Results are written to the
+    Home Assistant log.
+  fields: {}

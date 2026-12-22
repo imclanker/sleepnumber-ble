@@ -608,3 +608,80 @@ class SleepNumberBed:
         except Exception:  # pylint: disable=broad-except
             _LOGGER.exception("Error setting foundation position")
             return False
+
+    async def async_run_presence_diagnostics(
+        self, device: BLEDevice | None
+    ) -> dict[str, list[str]]:
+        """Run diagnostics on presence-related function codes.
+
+        Tests various MCR function codes that might contain occupancy data
+        and returns the raw hex responses for analysis. Useful for determining
+        whether native BLE presence detection is available on a specific
+        bed model / firmware version.
+
+        Returns a dict mapping test name to list of raw hex response strings.
+        """
+        results: dict[str, list[str]] = {}
+
+        tests = [
+            # (name, cmd, status, func, side, payload)
+            ("pump_func24_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 24, 0, b""),
+            ("pump_func24_side1", MCR_CMD_PUMP, MCR_STATUS_PUMP, 24, 1, b""),
+            ("pump_func25_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 25, 0, b""),
+            ("pump_func25_side1", MCR_CMD_PUMP, MCR_STATUS_PUMP, 25, 1, b""),
+            ("pump_func97_side2", MCR_CMD_PUMP, MCR_STATUS_PUMP, 97, 2, bytes([0, 0])),
+            ("pump_func97_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 97, 0, bytes([0, 0])),
+            ("pump_func26_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 26, 0, b""),
+            ("pump_func34_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 34, 0, b""),
+            ("pump_func3_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 3, 0, b""),
+            ("pump_func5_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 5, 0, b""),
+            ("pump_func22_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 22, 0, b""),
+            ("pump_func20_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 20, 0, b""),
+            ("pump_func20_side1", MCR_CMD_PUMP, MCR_STATUS_PUMP, 20, 1, b""),
+            ("pump_func39_side0", MCR_CMD_PUMP, MCR_STATUS_PUMP, 39, 0, b""),
+            (
+                "foundation_func37",
+                MCR_CMD_FOUNDATION,
+                MCR_STATUS_FOUNDATION,
+                37,
+                0,
+                b"",
+            ),
+            (
+                "foundation_func40_side0",
+                MCR_CMD_FOUNDATION,
+                MCR_STATUS_FOUNDATION,
+                40,
+                0,
+                b"",
+            ),
+            (
+                "foundation_func42_side0",
+                MCR_CMD_FOUNDATION,
+                MCR_STATUS_FOUNDATION,
+                42,
+                0,
+                b"",
+            ),
+            ("node_func18", 0x72, 0x72, 18, 0, b""),
+        ]
+
+        for name, cmd, status, func, side, payload in tests:
+            try:
+                response = await self._send(
+                    device,
+                    _build_mcr(cmd, self._bed_addr, status, func, side, payload),
+                    timeout=3.0,
+                )
+                results[name] = [r.hex(" ") for r in response]
+                _LOGGER.info(
+                    "Diagnostic %s: %d response(s): %s",
+                    name,
+                    len(response),
+                    results[name],
+                )
+            except Exception as e:  # pylint: disable=broad-except
+                results[name] = [f"ERROR: {e}"]
+                _LOGGER.warning("Diagnostic %s failed: %s", name, e)
+
+        return results
