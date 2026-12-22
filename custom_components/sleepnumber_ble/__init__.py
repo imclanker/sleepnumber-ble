@@ -28,8 +28,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
-    if presence_detection:
+    if presence_detection and coordinator.has_underbed_light:
         coordinator.start_presence_polling()
+    elif presence_detection:
+        _LOGGER.warning(
+            "Presence detection enabled but bed has no underbed light — "
+            "auto-light proxy unavailable"
+        )
 
     async def handle_run_diagnostics(call: ServiceCall) -> None:
         """Run presence diagnostics and log results."""

@@ -22,7 +22,7 @@ async def async_setup_entry(
     """Set up binary sensor entities."""
     coordinator: SleepNumberBLECoordinator = entry.runtime_data
 
-    if not coordinator.presence_enabled:
+    if not coordinator.presence_enabled or not coordinator.has_underbed_light:
         return
 
     async_add_entities([BedOccupancySensor(coordinator)])

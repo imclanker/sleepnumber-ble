@@ -66,6 +66,16 @@ class SleepNumberBLECoordinator(DataUpdateCoordinator[BedStatus]):
         """Return whether presence detection is enabled."""
         return self._presence_enabled
 
+    @property
+    def has_foundation(self) -> bool:
+        """Return True if the bed has foundation hardware."""
+        return self.bed.has_foundation
+
+    @property
+    def has_underbed_light(self) -> bool:
+        """Return True if the bed has an underbed light."""
+        return self.bed.has_underbed_light
+
     def _get_device(self):
         """Get the BLE device, trying connectable first.
 

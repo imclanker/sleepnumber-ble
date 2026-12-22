@@ -20,6 +20,8 @@ async def async_setup_entry(
 ) -> None:
     """Set up light entities."""
     coordinator: SleepNumberBLECoordinator = entry.runtime_data
+    if not coordinator.has_underbed_light:
+        return
     async_add_entities(
         [
             UnderbedLightEntity(coordinator),
