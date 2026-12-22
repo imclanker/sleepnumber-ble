@@ -219,22 +219,49 @@ class SleepNumberBed:
         )
         _LOGGER.debug("Connected, MTU=%s", client.mtu_size)
 
-        await client.start_notify(MCR_TX_UUID, self._notification_handler)
+        try:
+            # start_notify can fail transiently through ESPHome proxies
+            # (GATT error 133 on CCCD write). Retry a few times before giving up.
+            last_error: Exception | None = None
+            for attempt in range(3):
+                try:
+                    await client.start_notify(MCR_TX_UUID, self._notification_handler)
+                    break
+                except BleakError as e:
+                    last_error = e
+                    _LOGGER.debug("start_notify attempt %d failed: %s", attempt + 1, e)
+                    if attempt < 2:
+                        await asyncio.sleep(1.0)
+            else:
+                raise BleakError(
+                    f"start_notify failed after 3 attempts: {last_error}"
+                ) from last_error
 
-        # Init handshake
-        self._notifications.clear()
-        self._notify_event.clear()
-        result = await self._send_raw(
-            client,
-            _build_mcr(
-                MCR_CMD_PUMP, 0x0000, MCR_STATUS_PUMP, MCR_FUNC_INIT, 0, b"\x00" * 8
-            ),
-            timeout=10.0,
-        )
-        if not result:
-            _LOGGER.warning("Init handshake failed")
-            await client.disconnect()
-            raise BleakError("Init handshake failed")
+            # Init handshake
+            self._notifications.clear()
+            self._notify_event.clear()
+            result = await self._send_raw(
+                client,
+                _build_mcr(
+                    MCR_CMD_PUMP,
+                    0x0000,
+                    MCR_STATUS_PUMP,
+                    MCR_FUNC_INIT,
+                    0,
+                    b"\x00" * 8,
+                ),
+                timeout=10.0,
+            )
+            if not result:
+                _LOGGER.warning("Init handshake failed")
+                raise BleakError("Init handshake failed")
+        except Exception:
+            # Clean up the connection on any failure during setup.
+            try:
+                await client.disconnect()
+            except BleakError:
+                pass
+            raise
 
         self._client = client
         return client
@@ -286,14 +313,17 @@ class SleepNumberBed:
         timeout: float = 10.0,
     ) -> list[bytes]:
         """Send data with automatic connect and one retry on failure."""
-        client = await self._ensure_connected(device)
-        try:
-            return await self._send_raw(client, data, timeout)
-        except (BleakError, asyncio.TimeoutError):
-            _LOGGER.debug("Send failed, reconnecting", exc_info=True)
-            await self.async_disconnect()
-            client = await self._ensure_connected(device)
-            return await self._send_raw(client, data, timeout)
+        for attempt in range(2):
+            try:
+                client = await self._ensure_connected(device)
+                return await self._send_raw(client, data, timeout)
+            except (BleakError, asyncio.TimeoutError):
+                if attempt == 0:
+                    _LOGGER.debug("Send failed, reconnecting", exc_info=True)
+                    await self.async_disconnect()
+                else:
+                    raise
+        return []  # unreachable, satisfies type checker
 
     async def async_connect_and_read(
         self, device: BLEDevice | None
